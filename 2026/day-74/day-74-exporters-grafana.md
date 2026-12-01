@@ -44,6 +44,8 @@ Update our `docker-compose.yml` from Day 73:
  
 All three are mounted read-only (`:ro`) - Node Exporter never modifies system files.
 
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(4892).png)
+
 ### Update `prometheus.yml`
 Prometheus must know to scrape Node Exporter. Add it as a scrape target in `prometheus.yml`:
 ```yaml
@@ -56,6 +58,8 @@ scrape_configs:
     static_configs:
       - targets: ["node-exporter:9100"]
 ```
+
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(4893).png)
 
 ### Restart the stack
 Bring up all containers with the new service.
@@ -71,32 +75,53 @@ curl http://localhost:9100/metrics | head -20
 ```
 - Should see metric lines like `# HELP node_cpu_seconds_total`
 
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(4894).png)
+
 ### Check Prometheus Targets
 Ensure Prometheus is scraping Node Exporter.
 - Open Prometheus UI → `http://localhost:9090/targets`
 - Node Exporter should show **UP**
+
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(4897).png)
 
 ### Run sample queries
 Test host metrics in Prometheus:
 ```promql
 # CPU: percentage of time spent idle (per core)
 node_cpu_seconds_total{mode="idle"}
+```
 
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(4900).png)
+
+```promql
 # Memory: total vs available
 node_memory_MemTotal_bytes
 node_memory_MemAvailable_bytes
+```
 
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(4903).png)
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(4906).png)
+
+```promql
 # Memory usage percentage
 (1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes) * 100
+```
 
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(4909).png)
+
+```promql
 # Disk: filesystem usage percentage
 (1 - node_filesystem_avail_bytes / node_filesystem_size_bytes) * 100
+```
 
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(4912).png)
+
+```promql
 # Network: bytes received per second
 rate(node_network_receive_bytes_total[5m])
 ```
 
----
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(4915).png)
 
 ## 2. Add cAdvisor for Container Metrics
 cAdvisor (Container Advisor) monitors resource usage and performance characteristics of every running Docker container, exposing the data as Prometheus metrics.
@@ -105,14 +130,18 @@ cAdvisor (Container Advisor) monitors resource usage and performance characteris
 Open our `docker-compose.yml` and add this new service block:
 ```yaml
   cadvisor:
-    image: gcr.io/cadvisor/cadvisor:latest
+    image: ghcr.io/google/cadvisor:v0.60.5
     container_name: cadvisor
+    privileged: true
     ports:
       - "8080:8080"
     volumes:
-      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /run/containerd/containerd.sock:/run/containerd/containerd.sock:ro
       - /sys:/sys:ro
       - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
     restart: unless-stopped
 ```
 
@@ -125,6 +154,8 @@ Open our `docker-compose.yml` and add this new service block:
  
 All mounts are **read-only** - cAdvisor never modifies Docker state.
 
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(4988).png)
+
 ### Add Prometheus scrape target
 Edit our `prometheus.yml` and add cAdvisor as a Prometheus scrape target:
 ```yaml
@@ -133,6 +164,8 @@ Edit our `prometheus.yml` and add cAdvisor as a Prometheus scrape target:
       - targets: ["cadvisor:8080"]
 ```
 - This tells Prometheus to scrape metrics from cAdvisor.
+
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(4922).png)
 
 ### Restart the stack
 ```bash
@@ -143,28 +176,64 @@ Check containers:
 ```bash
 docker compose ps
 ```
-- We should see `cadvisor` running alongside Prometheus, Node Exporter, Grafana, and notes-app.
+- We should see `cadvisor` running alongside Prometheus and Node Exporter.
+
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(4933).png)
+
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(5037).png)
 
 ### Verify cAdvisor UI
 Open our browser → `http://localhost:8080`
+
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(5005).png)
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(5007).png)
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(5009).png)
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(5012).png)
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(5015).png)
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(5019).png)
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(5023).png)
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(5026).png)
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(5032).png)
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(5034).png)
+
 - Click **Docker Containers** → we’ll see per-container CPU, memory, filesystem stats.
 This is a quick sanity check before Prometheus queries.
+
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(5001).png)
 
 ### Run Prometheus queries
 Go to Prometheus UI (`http://localhost:9090`) and try:
 ```promql
 # CPU usage per container (in seconds)
 rate(container_cpu_usage_seconds_total{name!=""}[5m])
+```
 
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(5046).png)
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(5047).png)
+
+```promql
 # Memory usage per container
 container_memory_usage_bytes{name!=""}
+```
 
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(5048).png)
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(5051).png)
+
+```promql
 # Network received bytes per container
 rate(container_network_receive_bytes_total{name!=""}[5m])
+```
 
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(5054).png)
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(5057).png)
+
+```promql
 # Which container is using the most memory?
 topk(3, container_memory_usage_bytes{name!=""})
 ```
+
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(5060).png)
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(5063).png)
 
 > Note: The `{name!=""}` filter removes aggregated/system-level entries and shows only named containers.
 
@@ -205,35 +274,67 @@ volumes:
 ```
 - Without the named volume, dashboard configurations and datasource settings are lost on every container restart.
 
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(5075).png)
+
 ### Restart the stack
 ```bash
 docker compose up -d
 ```
 
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(5079).png)
+
 Check containers:
 ```bash
 docker compose ps
 ```
-- We should see **grafana** listed alongside Prometheus, Node Exporter, cAdvisor, and notes-app.
+- We should see **grafana** listed alongside Prometheus, Node Exporter and cAdvisor.
+
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(5083).png)
 
 ### Access Grafana and Connect Prometheus
 1. Open `http://localhost:3000`
+
+    ![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(5092).png)
+
 2. Log in with `admin` / `admin123`
+
+    ![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(5098).png)
+
 3. Go to **Connections → Data Sources → Add data source**
+
+    ![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(5102).png)
+
 4. Select **Prometheus**
+
+    ![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(5112).png)
+    ![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(5119).png)
+
 5. Set the URL to `http://prometheus:9090`
+
+    ![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(5125).png)
+    ![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(5129).png)
 
 > Use the container name `prometheus`, not `localhost`. Containers communicate over Docker's internal network - `localhost` inside the Grafana container refers to Grafana itself, not Prometheus.
  
 6. Click **Save & Test** - we should see: *"Successfully queried the Prometheus API"*
+
+    ![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(5130).png)
 
 ## 4. Build Your First Dashboard
 Create a dashboard that gives an at-a-glance view of host and container health.
 
 ### Create a new dashboard
 - In Grafana UI (`http://localhost:3000`), log in as `admin/admin123`.
-- Go to **Dashboards > New Dashboard > Add Visualization**.
-- Select **Prometheus** as the datasource.
+- Go to **Dashboards > New Dashboard > Add Visualization**. If we see an **Add** sidebar instead, click **Panel**, then **Configure visualization**.
+
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(5137).png)
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(5145).png)
+
+For each panel:
+- Pick **Prometheus** as the data source.
+- In the query area, switch **Builder** to **Code**, paste the query, and click **Run** queries.
+- On the right, choose the visualization type and enter the title.
+- Go back to the dashboard and add the next panel.
 
 ### Panel 1: CPU Usage %
 - **Query**:
@@ -242,10 +343,15 @@ Create a dashboard that gives an at-a-glance view of host and container health.
   ```
 - **Visualization**: Gauge
 - **Title**: `CPU Usage %`
+
+  ![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(5152).png)
+
 - **Thresholds**:
   - Green < 60
   - Yellow < 80
   - Red ≥ 80
+
+  ![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(5150).png)
 
 This shows overall CPU utilization across cores.
 
@@ -256,6 +362,8 @@ This shows overall CPU utilization across cores.
   ```
 - **Visualization**: Gauge
 - **Title**: `Memory Usage %`
+
+  ![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(5155).png)
 
 This shows how much memory is consumed vs available.
 
@@ -268,6 +376,8 @@ This shows how much memory is consumed vs available.
 - **Title**: `Container CPU Usage`
 - **Legend**: `{{name}}`
 
+  ![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(5176).png)
+
 Each container’s CPU usage plotted over time.
 
 ### Panel 4: Container Memory Usage
@@ -279,6 +389,8 @@ Each container’s CPU usage plotted over time.
 - **Title**: `Container Memory (MB)`
 - **Legend**: `{{name}}`
 
+  ![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(5184).png)
+
 Shows per-container memory usage in MB.
 
 ### Panel 5: Disk Usage %
@@ -289,11 +401,17 @@ Shows per-container memory usage in MB.
 - **Visualization**: Stat
 - **Title**: `Disk Usage %`
 
+  ![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(5164).png)
+
 Displays root filesystem usage percentage.
+
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(5170).png)
 
 ### Save the dashboard
 - Click **Save Dashboard**.
 - Name it: `DevOps Observability Overview`.
+
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(5187).png)
 
 ## 5. Auto-Provision Datasources with YAML
 In production, we never configure datasources by clicking through the UI. Provisioning via YAML files makes the setup repeatable, version-controllable, and CI/CD-friendly.
@@ -324,6 +442,8 @@ This defines Prometheus as the default datasource.
 - `isDefault: true` — this datasource is pre-selected when creating new panels
 - `editable: false` — prevents accidental modification via the UI
 
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(5193).png)
+
 ### Update Grafana service in `docker-compose.yml`
 Modify our Grafana service block to mount the provisioning directory:
 ```yaml
@@ -342,6 +462,8 @@ Modify our Grafana service block to mount the provisioning directory:
 ```
 This ensures Grafana reads our YAML provisioning files at startup.
 
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(5196).png)
+
 ### Restart Grafana
 ```bash
 docker compose up -d grafana
@@ -352,10 +474,14 @@ docker logs grafana | grep "Datasource"
 ```
 We should see Grafana loading the Prometheus datasource automatically.
 
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(5203).png)
+
 ### Verify in Grafana UI
 - Open `http://localhost:3000`.
 - Go to **Connections > Data Sources**.
 - Prometheus should already be listed - no manual setup required.
+
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(5211).png)
 
 ### Why is provisioning datasources via YAML better than configuring them manually through the UI?
 - **Repeatable**: Same config works across environments (dev, staging, prod).
@@ -369,6 +495,8 @@ The Grafana community maintains thousands of pre-built dashboards. Rather than b
 ### Open Grafana Dashboards
 - Log in to Grafana (`http://localhost:3000`).
 - Go to **Dashboards > New > Import**.
+
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/c08a96eadc9b47a5a998d8374f61631346c0c310/2026/day-74/Screenshots/Screenshot%20(5214).png)
 
 ### Import Node Exporter Full Dashboard
 - Enter **Dashboard ID: 1860**.
