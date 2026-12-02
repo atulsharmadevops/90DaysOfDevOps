@@ -62,14 +62,14 @@ mkdir observability-stack && cd observability-stack
 Prometheus needs a config file (`prometheus.yml`) to know what endpoints to scrape.
 `prometheus.yml`
 ```yaml
-global:
-  scrape_interval: 15s
-  evaluation_interval: 15s
+global:                                 #global settings section - any configuration placed under 'global' becomes default behavior for Prometheus - these are rules Prometheus should follow for all jobs unless explicitly overriden
+  scrape_interval: 15s                  #prometheus will collect metrics every 15 seconds - prometheus builds historical data - without regular scrapes, Prometheus would have no data to graph
+  evaluation_interval: 15s              #prometheus evaluates alerting and recording rules every 15 seconds - currently we don't have any rules
 
-scrape_configs:
-  - job_name: "prometheus"
-    static_configs:
-      - targets: ["localhost:9090"]
+scrape_configs:                         #this begins list of targets Prometheus should monitor - everything below this section tells Prometheus 'here are the things you should scrape'
+  - job_name: "prometheus"              #creates a scraping job - a job is simply a logical group of targets - prometheus automatically attaches labels - job label tells Prometheus 'This metric came from the Prometheus job'
+    static_configs:                     #manually define targets - this tells Prometheus 'The targets are fixed and manually specified' - there are multiple ways to discover targets
+      - targets: ["localhost:9090"]     #list of endpoints Prometheus should scrape - Prometheus will scrape 'localhost:9090' - which is actually 'http://localhost:9090/metrics' - it is scraping itself
 ```
 | Field | Purpose |
 |---|---|
@@ -83,21 +83,21 @@ scrape_configs:
 ### Create Docker Compose File
 Now let’s define how Prometheus runs inside Docker (`docker-compose.yml`).
 ```yaml
-services:
-  prometheus:
-    image: prom/prometheus:latest
-    container_name: prometheus
-    ports:
-      - "9090:9090"
-    volumes:
-      - ./prometheus.yml:/etc/prometheus/prometheus.yml
-      - prometheus_data:/prometheus
-    command:
-      - '--config.file=/etc/prometheus/prometheus.yml'
-    restart: unless-stopped
+services:                                                     #main section where Docker Compose defines all containers it should create - each entry under services becomes a Docker container
+  prometheus:                                                 #name of service - Docker Compose will manage this service using this name
+    image: prom/prometheus:latest                             #docker needs image to create a container - prom -> Docker Hub organization, prometheus -> Image name, latest -> Latest version tag
+    container_name: prometheus                                #by default Docker generates random names - this setting forces container name to be: prometheus
+    ports:                                                    #this section exposes container ports to our EC2 instance
+      - "9090:9090"                                           #HOST_PORT:CONTAINER_PORT - EC2 Port 9090:Container Port 9090
+    volumes:                                                  #volumes are used to store data permanently - very important for Prometheus because it stores metrics data
+      - ./prometheus.yml:/etc/prometheus/prometheus.yml       #bind mount 'HOST_FILE:CONTAINER_FILE' - this is where Prometheus expects its configuration inside container
+      - prometheus_data:/prometheus                           #creates persistent Docker volume 'Volume Name:Container Directory' - docker manages it
+    command:                                                  #override or add startup arguments - 
+      - '--config.file=/etc/prometheus/prometheus.yml'        #tell Prometheus where to find its configuration file - which is actually our local file mounted earlier
+    restart: unless-stopped                                   #automatically restart container if EC2 reboots, Docker restarts, Container crashes - observability tools should always stay running
 
-volumes:
-  prometheus_data:
+volumes:                                                      #this starts section where Docker volumes are declared
+  prometheus_data:                                            #create a named volume - docker will create it automatically
 ```
 - **image** → official Prometheus Docker image.
 - **ports** → maps container port 9090 to host port 9090.
@@ -338,12 +338,12 @@ services:
       - '--config.file=/etc/prometheus/prometheus.yml'
     restart: unless-stopped
 
-  node-exporter:
-    image: prom/node-exporter:latest
-    container_name: node-exporter
-    ports:
-      - "9100:9100"
-    restart: unless-stopped
+  node-exporter:                                            #docker compose will create a container for this service
+    image: prom/node-exporter:latest                        #docker will download official Node Exporter image from Docker Hub
+    container_name: node-exporter                           #instead of a random Docker name - the container will always be: node-exporter
+    ports:                                                  #expose metrics endpoint outside container
+      - "9100:9100"                                         #HOST_PORT:CONTAINER_PORT
+    restart: unless-stopped                                 #automatically restart Node Exporter if: EC2 restarts, Docker restarts, Container crashes
 
 volumes:
   prometheus_data:
@@ -354,18 +354,18 @@ volumes:
 ### Update `prometheus.yml`
 Tell Prometheus to scrape Node Exporter:
 ```yaml
-global:
+global:                                         #this is the section where default settings for all jobs are defined
   scrape_interval: 15s
   evaluation_interval: 15s
 
-scrape_configs:
+scrape_configs:                                 #every item below is a monitoring job
   - job_name: "prometheus"
     static_configs:
       - targets: ["localhost:9090"]
 
-  - job_name: "node-exporter"
+  - job_name: "node-exporter"                   #creates another monitoring job - this job is responsible for collecting metrics from our EC2 instance
     static_configs:
-      - targets: ["node-exporter:9100"]
+      - targets: ["node-exporter:9100"]         #prometheus will scrape: node-exporter:9100 - every 15 seconds
 ```
 
 ![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/13df300e6657d446030231a3815d9aa60bef1978/2026/day-73/Screenshots/Screenshot%20(4508).png)
@@ -453,10 +453,10 @@ By default, Prometheus retains data for **15 days**, after which older blocks ar
 ### Configure Custom Retention
 We can override defaults in `docker-compose.yml` under the Prometheus service:
 ```yaml
-command:
-  - '--config.file=/etc/prometheus/prometheus.yml'
-  - '--storage.tsdb.retention.time=30d'
-  - '--storage.tsdb.retention.size=1GB'
+command:                                              #start Prometheus container with these command-line arguments - without it, Docker would simply start Prometheus with default settings
+  - '--config.file=/etc/prometheus/prometheus.yml'    #tells Prometheus 'Use this configuration file when starting' inside the container
+  - '--storage.tsdb.retention.time=30d'               #this controls how long metrics are kept
+  - '--storage.tsdb.retention.size=1GB'               #limits maximum TSDB size
 ```
 - `--storage.tsdb.retention.time=30d` → keep data for 30 days.
 - `--storage.tsdb.retention.size=1GB` → cap TSDB size at 1GB regardless of time.
