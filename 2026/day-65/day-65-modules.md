@@ -35,7 +35,7 @@ This is the standard layout every Terraform project follows.
 Start by creating the main Terraform project folder.
 - Run `mkdir terraform-modules`
 - Navigate inside with `cd terraform-modules`
-- This will hold your root module files and the `modules/` subfolder.
+- This will hold our root module files and the `modules/` subfolder.
 
 ### Add Root Files
 These files define the entry point and provider configuration.
@@ -64,10 +64,12 @@ Prepare the Security Group module structure.
 - These files will later define SG resources, inputs, and outputs
 
 ### Verify Layout
-Check that your directory tree matches the standard Terraform module layout.
+Check that our directory tree matches the standard Terraform module layout.
 - Run `tree terraform-modules/`
-- Confirm you see root files and two child module folders
+- Confirm we see root files and two child module folders
 - This structure is reusable across projects
+
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5295).png)
 
 ### Root module vs child module
 | | Root Module | Child Module |
@@ -82,7 +84,7 @@ The key benefit of this separation: the same EC2 module can create a web server,
 
 ## 2. Build a Custom EC2 Module
 ### Create the Directory
-Inside your project root (`terraform-modules/`), make a new folder:
+Inside our project root (`terraform-modules/`), make a new folder:
 ```bash
 mkdir -p terraform-modules/modules/ec2-instance
 cd terraform-modules/modules/ec2-instance
@@ -124,7 +126,9 @@ variable "tags" {
   default     = {}
 }
 ```
-- This ensures flexibility: you can reuse the same module for different AMIs, subnets, and SGs.
+- This ensures flexibility: we can reuse the same module for different AMIs, subnets, and SGs.
+
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5298).png)
 
 ### Define Resource (`main.tf`)
 This is where the EC2 instance is created. Notice how we merge the `Name` tag with any extra tags passed in.
@@ -145,6 +149,8 @@ resource "aws_instance" "this" {
 ```
 `merge()` combines the mandatory `Name` tag with any additional tags passed in by the caller — every instance gets consistent tagging without the caller needing to repeat the Name key.
 
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5301).png)
+
 ### Define Outputs (`outputs.tf`)
 Outputs expose useful values back to the root module.
 ```hcl
@@ -163,6 +169,9 @@ output "private_ip" {
   value       = aws_instance.this.private_ip
 }
 ```
+
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5304).png)
+
 > Do not apply yet — write all module files first, then call them from root in Task 4.
 
 ## 3. Build a Custom Security Group Module
@@ -200,6 +209,8 @@ variable "tags" {
 }
 ```
 
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5307).png)
+
 ### Define Resource (`main.tf`)
 Here’s the magic: the dynamic block loops over each port in `ingress_ports` and generates an ingress rule.
 ```hcl
@@ -233,6 +244,9 @@ resource "aws_security_group" "this" {
   )
 }
 ```
+
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5311).png)
+
 ### How the `dynamic` block works
 This is our first time using a `dynamic` block -- it loops over a list to generate repeated nested blocks.
 
@@ -254,9 +268,11 @@ output "sg_id" {
 }
 ```
 
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5315).png)
+
 ## 4. Call Your Modules from Root
 ### Root Directory Setup
-Make sure you’re inside your root project folder (`terraform-modules/`). You should already have:
+Make sure we’re inside our root project folder (`terraform-modules/`). We should already have:
 ```Code
 terraform-modules/
   main.tf
@@ -276,8 +292,10 @@ provider "aws" {
 }
 ```
 
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5318).png)
+
 ### Create VPC + Subnet (simplified) - `main.tf`
-For now, let’s create a basic VPC and subnet directly (later you’ll replace with registry module in Task 5):
+For now, let’s create a basic VPC and subnet directly (later we’ll replace with registry module in Task 5):
 ```hcl
 resource "aws_vpc" "main" {
   cidr_block           = "10.0.0.0/16"
@@ -299,7 +317,7 @@ resource "aws_subnet" "public" {
 ```
 
 ### Call Security Group Module
-Wire in your SG module:
+Wire in our SG module:
 ```hcl
 module "web_sg" {
   source        = "./modules/security-group"
@@ -353,6 +371,8 @@ module "api_server" {
 }
 ```
 
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5324).png)
+
 ### Root Outputs (`outputs.tf`)
 Expose the public IPs:
 ```hcl
@@ -364,6 +384,9 @@ output "api_server_ip" {
   value = module.api_server.public_ip
 }
 ```
+
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5328).png)
+
 ### How data flows between modules
 ```
 data.aws_ami.amazon_linux.id
@@ -379,34 +402,67 @@ module "api_server"          ← receives subnet_id and sg_id
 root outputs.tf
 ```
 
-### Step 7: Run & Verify
+### Run & Verify
 Initialize modules:
 ```bash
 terraform init
 ```
+
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5332).png)
 
 Preview resources:
 ```bash
 terraform plan
 ```
 
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5334).png)
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5337).png)
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5340).png)
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5345).png)
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5348).png)
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5351).png)
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5355).png)
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5359).png)
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5363).png)
+
 Apply changes:
 ```bash
 terraform apply -auto-approve
 ```
 
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5367).png)
+
 Verify in AWS Console:
 - Two EC2 instances: `terraweek-web` and `terraweek-api`
+
+  ![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5372).png)
+
 - Both attached to the same security group
+
+  ![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5382).png)
+  ![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5377).png)
+
 - Both in the public subnet
 
-## 5. Use a Public Registry Module
-Instead of building your own VPC from scratch, use the official module from the Terraform Registry.
+  ![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5387).png)
+  ![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5390).png)
 
-The [Terraform Registry](https://registry.terraform.io) hosts community and official modules for common infrastructure patterns. Using a registry module replaces your manual VPC/subnet resources with a battle-tested, feature-complete implementation.
+### Clean Up
+Destroy the resources before moving forward:
+```bash
+terraform destroy
+```
+Review the list and type `yes` to confirm. This removes the VPC, subnet, security group and both EC2 instances.
+
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5394).png)
+
+## 5. Use a Public Registry Module
+Instead of building our own VPC from scratch, use the official module from the Terraform Registry.
+
+The [Terraform Registry](https://registry.terraform.io) hosts community and official modules for common infrastructure patterns. Using a registry module replaces our manual VPC/subnet resources with a battle-tested, feature-complete implementation.
 
 ### Replace VPC Resource with Registry Module
-In your root `main.tf`, remove the manual `aws_vpc` and `aws_subnet` resources. Add this block instead:
+In our root `main.tf`, remove the manual `aws_vpc` and `aws_subnet` resources. Add this block instead:
 ```hcl
 module "vpc" {
   source  = "terraform-aws-modules/vpc/aws"
@@ -430,7 +486,7 @@ module "vpc" {
 ```
 
 ### Update Module Calls
-Now point your EC2 and SG modules to the VPC module outputs:
+Now point our EC2 and SG modules to the VPC module outputs:
 ```hcl
 module "web_sg" {
   source        = "./modules/security-group"
@@ -470,21 +526,66 @@ module "api_server" {
 }
 ```
 
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5398).png)
+
 ### Run Terraform
 Initialize (downloads registry module):
 ```bash
 terraform init
 ```
 
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5402).png)
+
 Preview resources:
 ```bash
 terraform plan
 ```
+
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5407).png)
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5410).png)
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5414).png)
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5418).png)
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5422).png)
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5425).png)
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5427).png)
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5431).png)
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5435).png)
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5443).png)
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5447).png)
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5450).png)
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5453).png)
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5457).png)
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5460).png)
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5464).png)
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5469).png)
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5475).png)
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5479).png)
+
 Apply changes:
 ```bash
 terraform apply -auto-approve
 ```
 
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5483).png)
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5488).png)
+
+### Troubleshooting: No Public IPs in the Output
+After `terraform apply`, `web_server_ip` and `api_server_ip` were empty (`""`).
+
+**Reason:** The registry VPC module sets `map_public_ip_on_launch` to `false` by default, so instances in its public subnets get no public IP. The manual subnet in Step 4 had it set to `true`.
+
+**Fix:** Add this line inside `module "vpc"` in `main.tf`:
+```hcl
+  enable_nat_gateway      = false
+  enable_dns_hostnames    = true
+  map_public_ip_on_launch = true   # add this
+```
+Then recreate the instances, as existing ones don't get a public IP from this change:
+```bash
+terraform apply \
+  -replace='module.web_server.aws_instance.this' \
+  -replace='module.api_server.aws_instance.this'
+```
 ### Manual VPC vs registry VPC module
 | | Manual (Task 4) | Registry module |
 |---|---|---|
@@ -494,15 +595,15 @@ terraform apply -auto-approve
 | NAT Gateway support | Manual | Built-in flag |
 | Maintained by | You | Community + HashiCorp |
 
-Run `terraform plan` and check the resource count difference. You’ll see the registry module builds a complete networking setup far beyond your manual config.
+Run `terraform plan` and check the resource count difference. We’ll see the registry module builds a complete networking setup far beyond our manual config.
 
 Registry modules encode years of best-practice infrastructure patterns. The VPC module alone handles routing, DHCP, DNS, and multi-AZ layout that would take hundreds of lines to write manually.
  
-Registry modules are downloaded to `.terraform/modules/` and pinned to the version you specified — ensuring every team member and CI/CD run uses the same code.
+Registry modules are downloaded to `.terraform/modules/` and pinned to the version we specified — ensuring every team member and CI/CD run uses the same code.
 
 ## 6. Module Versioning and Best Practices
 ### Pin Registry Module Versions
-When you call a registry module, always **pin the version**. You have three options:
+When we call a registry module, always **pin the version**. We have three options:
 ```hcl
 # Exact version
 version = "5.1.0"
@@ -513,14 +614,16 @@ version = "~> 5.0"
 # Range
 version = ">= 5.0, < 6.0"
 ```
-Without a version pin, `terraform init` may silently upgrade to a newer major version that contains breaking changes — and your infrastructure will behave differently without any change to your code.
+Without a version pin, `terraform init` may silently upgrade to a newer major version that contains breaking changes — and our infrastructure will behave differently without any change to our code.
 
 ### Upgrade Modules
 Run this to check for newer versions:
 ```bash
 terraform init -upgrade
 ```
-Re-downloads all modules and providers, respecting your version constraints. Run this intentionally when you want to pick up new features or patches.
+Re-downloads all modules and providers, respecting our version constraints. Run this intentionally when we want to pick up new features or patches.
+
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5492).png)
 
 ### Inspect State
 List all resources in state:
@@ -528,26 +631,25 @@ List all resources in state:
 terraform state list
 ```
 Resources created by modules appear with their module path as a prefix:
-```
-module.vpc.aws_vpc.this
-module.vpc.aws_subnet.public[0]
-module.web_sg.aws_security_group.this
-module.web_server.aws_instance.this
-module.api_server.aws_instance.this
-```
+
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5498).png)
+
 This makes it easy to identify which module owns each resource when debugging or performing state surgery.
 
 ### Destroy Everything
-When you’re done, clean up:
+When we’re done, clean up:
 ```bash
 terraform destroy -auto-approve
 ```
-Destroys all resources managed by your root and child modules in reverse dependency order.
- 
+Destroys all resources managed by our root and child modules in reverse dependency order.
+
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5510).png)
+![image alt](https://github.com/atulsharmadevops/90DaysOfDevOps/blob/52f3981b57c2fc7219f2880a17c54c44116363c4/2026/day-65/Screenshots/Screenshot%20(5511).png)
+
 ### Five module best practices
 | Practice | Why it matters |
 |---|---|
-| **Pin versions for registry modules** | Prevents silent upgrades from breaking your infrastructure |
+| **Pin versions for registry modules** | Prevents silent upgrades from breaking our infrastructure |
 | **Keep modules focused** | One concern per module (EC2, SG, VPC) — easier to test, reuse, and reason about |
 | **Use variables for all configurable values** | Never hardcode AMI IDs, CIDRs, or instance types inside a module |
 | **Define outputs for every useful attribute** | Callers need IDs and IPs to wire modules together and build outputs |
